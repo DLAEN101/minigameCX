@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Air Dolomiti — CX Quiz</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #f5f5f5; min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 1rem; }
+  .card { background: #fff; border-radius: 16px; padding: 2rem; max-width: 680px; width: 100%; box-shadow: 0 2px 12px rgba(0,0,0,0.08); }
+  .prog-bg { height: 3px; background: #e8e8e8; border-radius: 2px; margin-bottom: 1.75rem; }
+  .prog-fill { height: 3px; background: #185FA5; border-radius: 2px; transition: width 0.4s ease; }
+  .dot-row { display: flex; gap: 6px; margin-bottom: 1.5rem; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: #e0e0e0; transition: background 0.3s; }
+  .dot.active { background: #185FA5; }
+  .dot.ok { background: #3B6D11; }
+  .dot.ko { background: #E24B4A; }
+  .q-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: #888; margin-bottom: 0.5rem; }
+  .q-scenario { font-size: 13px; color: #555; background: #f0f4f9; border-left: 2px solid #185FA5; padding: 10px 14px; border-radius: 0 8px 8px 0; margin-bottom: 1.25rem; line-height: 1.6; }
+  .q-text { font-size: 16px; font-weight: 600; color: #1a1a1a; margin-bottom: 1.25rem; line-height: 1.4; }
+  .options { display: flex; flex-direction: column; gap: 10px; }
+  .opt { background: #fff; border: 1px solid #ddd; border-radius: 12px; padding: 13px 16px; text-align: left; cursor: pointer; font-size: 14px; color: #222; display: flex; align-items: flex-start; gap: 12px; line-height: 1.4; transition: background 0.15s, border-color 0.15s; font-family: inherit; width: 100%; }
+  .opt:hover:not(:disabled) { background: #f0f4f9; border-color: #185FA5; }
+  .opt.correct { background: #EAF3DE; border-color: #3B6D11; color: #27500A; }
+  .opt.wrong { background: #FCEBEB; border-color: #A32D2D; color: #791F1F; }
+  .opt.revealed { background: #EAF3DE; border-color: #3B6D11; color: #27500A; }
+  .opt:disabled { cursor: default; }
+  .opt-letter { font-weight: 600; min-width: 18px; font-size: 13px; opacity: 0.5; }
+  .feedback { margin-top: 1.25rem; padding: 12px 16px; border-radius: 10px; font-size: 13px; line-height: 1.6; display: none; }
+  .feedback.show { display: block; }
+  .feedback.ok { background: #EAF3DE; color: #27500A; border: 1px solid #3B6D11; }
+  .feedback.ko { background: #FCEBEB; color: #791F1F; border: 1px solid #A32D2D; }
+  .next-btn { margin-top: 1.25rem; display: none; background: #fff; border: 1px solid #185FA5; border-radius: 12px; padding: 13px 20px; font-size: 14px; font-weight: 600; color: #185FA5; cursor: pointer; font-family: inherit; transition: background 0.15s; }
+  .next-btn:hover { background: #f0f4f9; }
+  .next-btn.show { display: inline-block; }
+  .score-wrap { text-align: center; padding: 1rem 0; }
+  .score-num { font-size: 56px; font-weight: 700; color: #185FA5; line-height: 1; }
+  .score-sub { font-size: 15px; color: #888; margin-top: 6px; margin-bottom: 1.5rem; }
+  .badge { display: inline-block; padding: 6px 16px; border-radius: 20px; font-size: 13px; font-weight: 600; margin-bottom: 2rem; }
+  .badge.gold { background: #FAEEDA; color: #633806; border: 1px solid #854F0B; }
+  .badge.silver { background: #E6F1FB; color: #0C447C; border: 1px solid #185FA5; }
+  .badge.bronze { background: #FAECE7; color: #712B13; border: 1px solid #993C1D; }
+  .review { display: flex; flex-direction: column; gap: 10px; text-align: left; margin-bottom: 1.5rem; }
+  .rev-item { padding: 10px 14px; border-radius: 8px; font-size: 13px; line-height: 1.5; }
+  .rev-item.ok { background: #EAF3DE; color: #27500A; border: 1px solid #3B6D11; }
+  .rev-item.ko { background: #FCEBEB; color: #791F1F; border: 1px solid #A32D2D; }
+  .rev-q { font-weight: 600; margin-bottom: 3px; }
+  .restart { background: #185FA5; color: #fff; border: none; border-radius: 12px; padding: 13px 28px; font-size: 14px; font-weight: 600; cursor: pointer; font-family: inherit; transition: background 0.15s; }
+  .restart:hover { background: #0C447C; }
+</style>
+</head>
+<body>
+<div class="card">
+  <div id="quiz-section">
+    <div class="prog-bg"><div class="prog-fill" id="prog"></div></div>
+    <div class="dot-row" id="dots"></div>
+    <div class="q-label" id="q-label"></div>
+    <div class="q-scenario" id="q-scenario"></div>
+    <div class="q-text" id="q-text"></div>
+    <div class="options" id="options"></div>
+    <div class="feedback" id="feedback"></div>
+    <button class="next-btn" id="next-btn">Prossima domanda →</button>
+  </div>
+  <div id="score-section" style="display:none"></div>
+</div>
+
+<script>
+var questions = [
+  {
+    label: "Momento della verità — Check-in",
+    scenario: "Un passeggero arriva al banco check-in con 10 minuti di ritardo rispetto alla chiusura. Il volo non è ancora partito, il gate è ancora aperto.",
+    text: "Come gestisci la situazione?",
+    options: ["Spieghi con calma la policy e offri di riprenotarlo sul prossimo volo disponibile","Chiudi il check-in senza eccezioni, seguendo la procedura standard","Chiami immediatamente il supervisore senza dire nulla al passeggero","Accetti il passeggero e lo accompagni al gate con priorità, dopo aver verificato con il gate agent"],
+    correct: 3,
+    ok: "Esatto. Coordinandoti con il gate agent e verificando la fattibilità operativa, puoi trasformare un momento critico in un'esperienza positiva — massimizzando la soddisfazione senza violare le procedure.",
+    ko: "La risposta corretta è D. Verificare con il gate agent e agire rapidamente — nel rispetto delle procedure — è il modo migliore per salvare il journey del passeggero."
+  },
+  {
+    label: "Gestione del reclamo — A bordo",
+    scenario: "Un passeggero in classe economy si lamenta rumorosamente perché il sedile non si recline. Sta disturbando i vicini.",
+    text: "Qual è la sequenza d'azione corretta?",
+    options: ["Ignori temporaneamente e speri che si calmi da solo","Ti avvicini subito, ascolti, scusi per l'inconveniente e proponi una soluzione concreta (upgrade se disponibile, o cambio posto)","Chiedi al passeggero di abbassare la voce prima di occuparti del problema tecnico","Segnali solo alla manutenzione, senza interagire con il passeggero"],
+    correct: 1,
+    ok: "Perfetto. Riconoscere il disagio, scusarsi e proporre subito una soluzione concreta è il cuore del service recovery. La velocità di risposta impatta direttamente sulla percezione finale del viaggio.",
+    ko: "La risposta corretta è B. Il service recovery efficace richiede di ascoltare, riconoscere il problema e proporre una soluzione concreta — non solo risolvere il tecnico o gestire il rumore."
+  },
+  {
+    label: "Customer journey — Pre-volo",
+    scenario: "Un passeggero ha ricevuto una notifica di cambio orario via email ma non l'ha vista. Arriva in aeroporto convinto del vecchio orario e il volo è già partito.",
+    text: "Quale touchpoint ha fallito nella customer journey?",
+    options: ["Il gate agent che non ha chiamato il passeggero personalmente","La notifica via email — canale non abbastanza proattivo per un cambiamento critico","Il passeggero stesso, che doveva controllare i dettagli del volo","Il sistema di prenotazione, che avrebbe dovuto annullare il ticket automaticamente"],
+    correct: 1,
+    ok: "Corretto. Per comunicazioni critiche come i cambi orario, un solo canale (email) è insufficiente. Un approccio multicanale — SMS, push notification, chiamata — riduce drasticamente il rischio di missed journey.",
+    ko: "La risposta corretta è B. Anche se il passeggero ha una responsabilità, l'azienda deve garantire che le comunicazioni critiche raggiungano davvero il cliente con canali più proattivi dell'email."
+  },
+  {
+    label: "Segmentazione — Passeggero frequente",
+    scenario: "Un passeggero Miles & More Gold arriva al banco e noti che ha già accumulato ritardi in 3 voli consecutivi nelle ultime settimane.",
+    text: "Quale azione proattiva è più appropriata?",
+    options: ["Non fare nulla — i ritardi sono eventi operativi, non di customer care","Aspettare che il passeggero si lamenti prima di intervenire","Riconoscere la situazione, scusarti, e — se il sistema lo permette — anticipare un gesto compensativo (upgrade, voucher, messaggio personalizzato)","Segnalare il caso al CRM per un'analisi statistica futura"],
+    correct: 2,
+    ok: "Ottimo. La proattività è la differenza tra retention e churn. Un passeggero frequente che si sente riconosciuto — anche nei momenti negativi — è molto più propenso a rimanere fedele.",
+    ko: "La risposta corretta è C. Con i passeggeri ad alto valore, la proattività — anticipare il disagio prima che diventi reclamo — è la chiave della fidelizzazione."
+  },
+  {
+    label: "Momento della verità — Arrivo",
+    scenario: "Il bagaglio di un passeggero è arrivato danneggiato. Il passeggero è visibilmente arrabbiato al nastro bagagli.",
+    text: "Qual è il primo passaggio fondamentale nella gestione di questo momento?",
+    options: ["Rimandare subito al modulo di reclamo online per velocizzare la pratica","Spiegare che il danno potrebbe essere avvenuto durante le operazioni di handling, non direttamente dalla compagnia","Fermarsi, guardare il passeggero, scusarsi sinceramente e ascoltare prima di qualsiasi procedura","Chiamare il responsabile del baggage claim per gestire la situazione al posto tuo"],
+    correct: 2,
+    ok: "Esatto. Il primo momento in una situazione di crisi è sempre umano: presenza, contatto visivo, scuse sincere. Solo dopo si entra nella procedura. Il passeggero deve sentirsi visto prima di sentirsi processato.",
+    ko: "La risposta corretta è C. Prima di qualsiasi procedura, il passeggero ha bisogno di sentirsi ascoltato. Scusarsi e ascoltare è il fondamento del service recovery."
+  },
+  {
+    label: "Customer journey — Digitale",
+    scenario: "Un passeggero invia un messaggio su Instagram alle 22:00 lamentando un problema con il check-in online. Il canale non è presidiato h24.",
+    text: "Quale approccio di gestione dei touchpoint digitali è più corretto?",
+    options: ["Rispondere solo il giorno dopo durante l'orario lavorativo","Impostare un messaggio automatico che indica orari di risposta e reindirizza al canale di assistenza attivo (es. telefono, chatbot)","Ignorare i messaggi sui social — non sono canali ufficiali di customer care","Rispondere subito con una scusa generica senza affrontare il problema"],
+    correct: 1,
+    ok: "Corretto. Un messaggio automatico ben costruito — che riconosce la richiesta, dà aspettative chiare e offre un'alternativa attiva — trasforma un canale non presidiato in un touchpoint comunque positivo.",
+    ko: "La risposta corretta è B. Il silenzio sui canali digitali amplifica la frustrazione. Un auto-reply che riconosce il problema e offre un'alternativa mantiene la relazione anche fuori dagli orari di presidio."
+  },
+  {
+    label: "Scenari pratici — Overbooking",
+    scenario: "Il volo è in overbooking. Devi trovare volontari disposti a rinunciare al posto in cambio di compensazione.",
+    text: "Qual è il tono e l'approccio comunicativo più efficace al gate?",
+    options: ["Annuncio generico al microfono senza spiegare i benefici concreti","Avvicinarti individualmente ai passeggeri con flessibilità apparente, spiegare chiaramente i benefit e ringraziare chi collabora","Selezionare d'ufficio i passeggeri con prezzo biglietto più basso senza comunicazione preventiva","Aspettare fino all'imbarco e gestire il problema solo se necessario"],
+    correct: 1,
+    ok: "Perfetto. L'approccio one-to-one, trasparente e con benefit chiari trasforma una situazione potenzialmente conflittuale in una collaborazione. Il tono fa tutta la differenza tra un gate caotico e uno gestito con professionalità.",
+    ko: "La risposta corretta è B. La comunicazione individuale, chiara e rispettosa è la strategia più efficace in situazioni di overbooking."
+  },
+  {
+    label: "Momento della verità — A bordo",
+    scenario: "Un bambino a bordo sta piangendo da 20 minuti. I genitori sono in difficoltà e i passeggeri vicini mostrano segni di insofferenza.",
+    text: "Come interviene il personale di cabina in modo ottimale?",
+    options: ["Attende che la situazione si risolva da sola per non interferire con la famiglia","Si avvicina ai passeggeri che si lamentano per gestire prima le proteste","Si avvicina ai genitori con discrezione, offre supporto pratico (acqua, snack, distrazione per il bambino) e verifica che i vicini stiano bene","Annuncia al microfono di avere comprensione per la situazione"],
+    correct: 2,
+    ok: "Ottimo. Gestire contemporaneamente il nucleo del problema (la famiglia) e l'impatto sui vicini — con discrezione e cura — è il segno di un servizio di alta qualità.",
+    ko: "La risposta corretta è C. Intervenire proattivamente sulla famiglia con supporto pratico e verificare il comfort dei vicini è l'approccio che trasforma un momento difficile in una dimostrazione di cura."
+  }
+];
+
+var current = 0, score = 0, answers = [];
+var letters = ['A','B','C','D'];
+
+function renderDots() {
+  var d = document.getElementById('dots');
+  d.innerHTML = '';
+  for (var i = 0; i < questions.length; i++) {
+    var dot = document.createElement('div');
+    var cls = 'dot';
+    if (i < current) cls += answers[i] === questions[i].correct ? ' ok' : ' ko';
+    else if (i === current) cls += ' active';
+    dot.className = cls;
+    d.appendChild(dot);
+  }
+}
+
+function renderQuestion() {
+  var q = questions[current];
+  document.getElementById('prog').style.width = Math.round((current / questions.length) * 100) + '%';
+  document.getElementById('q-label').textContent = 'Domanda ' + (current + 1) + ' di ' + questions.length + ' — ' + q.label;
+  var sc = document.getElementById('q-scenario');
+  sc.textContent = q.scenario;
+  sc.style.display = q.scenario ? 'block' : 'none';
+  document.getElementById('q-text').textContent = q.text;
+  var opts = document.getElementById('options');
+  opts.innerHTML = '';
+  for (var i = 0; i < q.options.length; i++) {
+    (function(idx) {
+      var btn = document.createElement('button');
+      btn.className = 'opt';
+      btn.innerHTML = '<span class="opt-letter">' + letters[idx] + '</span><span>' + q.options[idx] + '</span>';
+      btn.onclick = function() { selectAnswer(idx); };
+      opts.appendChild(btn);
+    })(i);
+  }
+  var fb = document.getElementById('feedback');
+  fb.className = 'feedback';
+  fb.textContent = '';
+  var nb = document.getElementById('next-btn');
+  nb.className = 'next-btn';
+  nb.textContent = current < questions.length - 1 ? 'Prossima domanda →' : 'Vedi risultato →';
+  renderDots();
+}
+
+function selectAnswer(idx) {
+  var q = questions[current];
+  var btns = document.querySelectorAll('.opt');
+  for (var i = 0; i < btns.length; i++) btns[i].disabled = true;
+  answers[current] = idx;
+  var fb = document.getElementById('feedback');
+  if (idx === q.correct) {
+    btns[idx].className += ' correct';
+    score++;
+    fb.textContent = '✓ ' + q.ok;
+    fb.className = 'feedback show ok';
+  } else {
+    btns[idx].className += ' wrong';
+    btns[q.correct].className += ' revealed';
+    fb.textContent = '✗ ' + q.ko;
+    fb.className = 'feedback show ko';
+  }
+  renderDots();
+  document.getElementById('next-btn').className = 'next-btn show';
+}
+
+document.getElementById('next-btn').onclick = function() {
+  current++;
+  if (current < questions.length) renderQuestion();
+  else showScore();
+};
+
+function showScore() {
+  document.getElementById('quiz-section').style.display = 'none';
+  var pct = Math.round((score / questions.length) * 100);
+  var badgeClass, badgeText;
+  if (pct >= 80) { badgeClass = 'gold'; badgeText = 'Eccellente — CX Champion'; }
+  else if (pct >= 60) { badgeClass = 'silver'; badgeText = 'Buono — continua a crescere'; }
+  else { badgeClass = 'bronze'; badgeText = 'Da rivedere — ripassiamo insieme'; }
+  var reviewHTML = '';
+  for (var i = 0; i < questions.length; i++) {
+    var ok = answers[i] === questions[i].correct;
+    reviewHTML += '<div class="rev-item ' + (ok ? 'ok' : 'ko') + '">';
+    reviewHTML += '<div class="rev-q">' + (ok ? '✓' : '✗') + ' ' + questions[i].label + '</div>';
+    if (!ok) reviewHTML += '<div>Risposta corretta: ' + letters[questions[i].correct] + ' — ' + questions[i].options[questions[i].correct] + '</div>';
+    reviewHTML += '</div>';
+  }
+  document.getElementById('score-section').innerHTML =
+    '<div class="score-wrap">' +
+    '<div class="score-num">' + score + '/' + questions.length + '</div>' +
+    '<div class="score-sub">' + pct + '% di risposte corrette</div>' +
+    '<div class="badge ' + badgeClass + '">' + badgeText + '</div>' +
+    '<div class="review">' + reviewHTML + '</div>' +
+    '<button class="restart" onclick="restartQuiz()">Ricomincia il quiz</button>' +
+    '</div>';
+  document.getElementById('score-section').style.display = 'block';
+}
+
+function restartQuiz() {
+  current = 0; score = 0; answers = [];
+  document.getElementById('score-section').style.display = 'none';
+  document.getElementById('quiz-section').style.display = 'block';
+  renderQuestion();
+}
+
+renderQuestion();
+</script>
+</body>
+</html>
